@@ -15,7 +15,7 @@
 #   DOCS_SVN    a checkout of ooRexx's docs/trunk (default
 #               $ORXPY_WORK/docSVN): its tools/bldoc_orx, its oorexx/en-US
 #               (the books' Common_Content) and, for DIAGRAMS=1,
-#               tools/RailRoadDiagrams (rr.war);
+#               tools/RailRoadDiagrams (its ebnf2svg.rex);
 #                 svn co https://svn.code.sf.net/p/oorexx/code-0/docs/trunk docSVN
 #               or only what the PDFs and HTML need (2 MB; CI does this):
 #                 svn export .../docs/trunk/tools/bldoc_orx docSVN/tools/bldoc_orx
@@ -63,8 +63,7 @@ if [ "${DIAGRAMS:-0}" = 1 ]; then
   for ebnf in "$REPO"/docs/books/*/en-US/images/*.ebnf; do
     [ -f "$ebnf" ] || continue
     rm -f "$(dirname "$ebnf")"/*.svg
-    REXX_PATH="$RR${REXX_PATH:+:$REXX_PATH}" rexx "$RR/ebnf2svg.rex" \
-      --rr "$RR/rr-1.67-java8/rr.war" "${ebnf%.ebnf}" >/dev/null
+    REXX_PATH="$RR${REXX_PATH:+:$REXX_PATH}" rexx "$RR/ebnf2svg.rex" "${ebnf%.ebnf}" >/dev/null
     echo "build-books.sh: diagrams of $(basename "$ebnf") regenerated"
   done
 fi
