@@ -2,7 +2,7 @@
 # build-books.sh: builds the documentation books in docs/books (DocBook 4.5,
 # the format of the ooRexx books) as PDFs and HTML, with ooRexx's own documentation
 # tools: bldoc_orx's hldoc2pdf, which highlights the Rexx listings with the
-# Rexx Parser, and hldoc2HTML.
+# Rexx Parser that comes with ooRexx (parser.cls, RFE #878), and hldoc2HTML.
 #
 #   scripts/build-books.sh                  # every book -> $OUT/<book>.pdf,
 #                                           # $OUT/<book>-html/ (and .zip)
@@ -20,9 +20,12 @@
 #               or only what the PDFs and HTML need (2 MB; CI does this):
 #                 svn export .../docs/trunk/tools/bldoc_orx docSVN/tools/bldoc_orx
 #                 svn export .../docs/trunk/oorexx docSVN/oorexx
-#   REXX_PARSER the Rexx Parser (default $ORXPY_WORK/rexx-parser), from
-#               https://rexx.epbcn.com/rexx-parser/
-#   rexx, xsltproc, the DocBook 4.5 DTD and the DocBook XSL stylesheets
+#               (DIAGRAMS=1 also needs .../docs/trunk/tools/RailRoadDiagrams,
+#               whose ebnf2svg.rex draws them)
+#   rexx, an ooRexx that carries the Rexx Parser (parser.cls, beside rexx),
+#   and no other Rexx Parser on REXX_PATH: a copy of the Parser's own
+#   repository there mixes with ooRexx's (its Highlighter.cls is loaded in
+#   place of ooRexx's); xsltproc, the DocBook 4.5 DTD and the DocBook XSL stylesheets
 #   (Debian/Ubuntu: docbook-xml docbook-xsl), Apache FOP (fop) and Java;
 #   fonts-liberation for the fonts the stylesheets ask for.
 #
@@ -36,26 +39,31 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${ORXPY_WORK:-$(cd "$REPO/.." && pwd)}
 DOCS_SVN=${DOCS_SVN:-$WORK/docSVN}
-REXX_PARSER=${REXX_PARSER:-$WORK/rexx-parser}
 OUT=${OUT:-$WORK/books}
 STAGE=${STAGE:-$WORK/books-build}
 BOOKS=${BOOKS:-"pythonref pythoncookbook"}
 
-for need in "$DOCS_SVN/tools/bldoc_orx/hldocprep.rex" "$DOCS_SVN/oorexx/en-US/Legal_Notice.xml" \
-            "$REXX_PARSER/bin/Rexx.Parser.cls"; do
+for need in "$DOCS_SVN/tools/bldoc_orx/hldocprep.rex" "$DOCS_SVN/oorexx/en-US/Legal_Notice.xml"; do
   [ -f "$need" ] || { echo "build-books.sh: $need not found (see the comments at the top)" >&2; exit 2; }
 done
 for tool in rexx xsltproc fop java zip; do
   command -v $tool >/dev/null || { echo "build-books.sh: $tool not on the PATH" >&2; exit 2; }
 done
-export PATH="$REXX_PARSER/bin:$PATH"
+# the Parser is ooRexx's own: beside rexx, and no other one on REXX_PATH
+[ -f "$(dirname "$(command -v rexx)")/parser.cls" ] ||
+  { echo "build-books.sh: this ooRexx has no parser.cls beside rexx (5.3.0 r13704 or later carries it)" >&2; exit 2; }
+IFS=: read -r -a rxpath <<< "${REXX_PATH:-}"
+for d in "${rxpath[@]}"; do
+  [ -n "$d" ] && [ -f "$d/Rexx.Parser.cls" -o -f "$d/Highlighter.cls" -o -f "$d/parser.cls" ] &&
+    { echo "build-books.sh: REXX_PATH has another Rexx Parser ($d): use only ooRexx's" >&2; exit 2; }
+done
 
 if [ "${DIAGRAMS:-0}" = 1 ]; then
   RR=$DOCS_SVN/tools/RailRoadDiagrams
   for ebnf in "$REPO"/docs/books/*/en-US/images/*.ebnf; do
     [ -f "$ebnf" ] || continue
     rm -f "$(dirname "$ebnf")"/*.svg
-    REXX_PATH="$RR${REXX_PATH:+:$REXX_PATH}" rexx "$REXX_PARSER/bin/ebnf2svg.rex" \
+    REXX_PATH="$RR${REXX_PATH:+:$REXX_PATH}" rexx "$RR/ebnf2svg.rex" \
       --rr "$RR/rr-1.67-java8/rr.war" "${ebnf%.ebnf}" >/dev/null
     echo "build-books.sh: diagrams of $(basename "$ebnf") regenerated"
   done
@@ -107,8 +115,10 @@ for book in $BOOKS; do
     exit 1
   fi
   foplog="log_files/$book.log"           # FOP's own log
-  if grep -qE 'SEVERE|ERROR' "$log" "$foplog"; then
-    grep -hE 'SEVERE|ERROR' "$log" "$foplog" | head -20 >&2
+  # "parser error": xsltproc's, for a book that is not well formed (an
+  # undefined entity, say), which it then transforms anyway, leaving a gap
+  if grep -qE 'SEVERE|ERROR|parser error' "$log" "$foplog"; then
+    grep -hE 'SEVERE|ERROR|parser error' "$log" "$foplog" | head -20 >&2
     echo "build-books.sh: $book has errors (logs: $log, $STAGE/bldoc/$foplog)" >&2
     exit 1
   fi

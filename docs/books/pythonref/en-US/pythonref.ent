@@ -10,4 +10,6 @@
 <!ENTITY false "<literal>.false</literal>">
 <!ENTITY py "<literal>.py</literal>">
 <!ENTITY None "<literal>None</literal>">
+<!ENTITY True "<literal>True</literal>">
+<!ENTITY False "<literal>False</literal>">
 <!ENTITY PyObject "<classname>PyObject</classname>">

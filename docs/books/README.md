@@ -31,12 +31,13 @@ carries them:
 
 ```bash
 svn co https://svn.code.sf.net/p/oorexx/code-0/docs/trunk docSVN   # next to the clone
-# the Rexx Parser, from https://rexx.epbcn.com/rexx-parser/, unzipped as rexx-parser
+# ooRexx 5.3.0 r13704 or later, which carries the Rexx Parser (parser.cls):
+# no other copy of the Parser on REXX_PATH
 sudo apt install xsltproc docbook-xml docbook-xsl fop fonts-liberation
 oorexxpython/scripts/build-books.sh          # -> books/<book>.pdf, books/<book>-html/ (and .zip)
 ```
 
 `scripts/build-books.sh` explains its options (`BOOKS=`, `DIAGRAMS=1`,
-`DOCS_SVN=`, `REXX_PARSER=`, `OUT=`).
+`DOCS_SVN=`, `OUT=`).
 
 Licensed under the Apache License, Version 2.0.
