@@ -539,10 +539,9 @@ of Rexx levels above the call to Python catches it, `CALL ON` does not trap
 it, the `FINALLY` clauses of the levels it leaves run, and uncaught it is
 error 4.1 (4.901 with its description), as with no Python in between
 (`Throw.testGroup`). Keeping the condition object is what makes this one
-call. `ThrowObject` came into the 5.3.0 thread interface with no version of
-its own, so the bridge asks `.RexxInfo~revision` once; on an older ooRexx
-(r13550 to r13553) `RaiseConditionObject` still went by the object's
-`THROWN` and threw it again itself, and the bridge uses that. An uncaught thrown condition is not turned into
+call. `ThrowObject` is there when the thread interface's version is 105 or
+more (r13568); with 104 (r13550 to r13553) `RaiseConditionObject` still went
+by the object's `THROWN` and threw it again itself, and the bridge uses that. An uncaught thrown condition is not turned into
 an error before a native caller sees it, as a HALT is, so nothing is lost on
 the way.
 
@@ -1029,7 +1028,7 @@ interpreter stays attached until `close()`: before r13348, detaching it
 made `Terminate` wait forever (ooRexx bug #2107); it is right on every
 version, so it stays.
 
-**ooRexx versions.** The minimum is ooRexx 5.3.0 r13564, which CI also
+**ooRexx versions.** The minimum is ooRexx 5.3.0 r13704, which CI also
 runs. `python.cls` traps errors with CATCH
 clauses (RFE #31, r13514, language level 6.07), so an older ooRexx cannot
 even translate it; before r13517 a CATCH clause's condition object could be

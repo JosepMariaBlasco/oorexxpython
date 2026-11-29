@@ -1757,24 +1757,12 @@ Args::~Args()
 
 static PyObject *rexxErrorType = NULL;   // oorexx.RexxError
 
-// whether this ooRexx has ThrowObject (r13554): .RexxInfo~revision, asked
-// once (the 5.3.0 thread interface got ThrowObject with no new version)
-static bool throwObjectThere(RexxThreadContext *c)
-{
-    static std::atomic<int> there(-1);
-    int t = there.load();
-    if (t < 0)
-    {
-        t = 0;
-        RexxObjectPtr info = c->DirectoryAt(c->GetGlobalEnvironment(), "REXXINFO");
-        RexxObjectPtr rev = info != NULLOBJECT ? c->SendMessage0(info, "REVISION") : NULLOBJECT;
-        wholenumber_t n;
-        if (c->CheckCondition()) c->ClearCondition();
-        else if (rev != NULLOBJECT && c->WholeNumber(rev, &n) && n >= 13554) t = 1;
-        there.store(t);
-    }
-    return t == 1;
-}
+// thread interface versions, as numbers: oorexxapi.h's
+// THREAD_INTERFACE_VERSION_5_3_0 was 104 before r13568 and is 105 since.
+// 104 (r13329) has RaiseConditionObject; 105 (r13568) adds ThrowObject
+// (r13554 to r13567 had it still under 104)
+static const int THREAD_INTERFACE_VERSION_RAISECONDITIONOBJECT = 104;
+static const int THREAD_INTERFACE_VERSION_THROWOBJECT = 105;
 
 // an oorexx.RexxError made from a Rexx condition of this instance (it keeps
 // the condition object, raiseRexxError): raise that condition again, as
@@ -1843,7 +1831,7 @@ static bool raiseAgain(RexxSide &side, PyError &err, bool *halted, RexxObjectPtr
         // a Ctrl-C on this thread, so that the HALT is not lost.
         if (major == 4 && minor == 1)
         {
-            if (c->functions->interfaceVersion < THREAD_INTERFACE_VERSION_5_3_0)
+            if (c->functions->interfaceVersion < THREAD_INTERFACE_VERSION_RAISECONDITIONOBJECT)
             {
                 c->HaltThread();
                 *halted = true;
@@ -1853,7 +1841,7 @@ static bool raiseAgain(RexxSide &side, PyError &err, bool *halted, RexxObjectPtr
             *halted = true;
             return true;
         }
-        if (c->functions->interfaceVersion < THREAD_INTERFACE_VERSION_5_3_0)
+        if (c->functions->interfaceVersion < THREAD_INTERFACE_VERSION_RAISECONDITIONOBJECT)
         {
             // an ooRexx older than the minimum: no RaiseConditionObject, and
             // RaiseException loses the DESCRIPTION
@@ -1861,7 +1849,7 @@ static bool raiseAgain(RexxSide &side, PyError &err, bool *halted, RexxObjectPtr
             return true;
         }
     }
-    else if (c->functions->interfaceVersion < THREAD_INTERFACE_VERSION_5_3_0)
+    else if (c->functions->interfaceVersion < THREAD_INTERFACE_VERSION_RAISECONDITIONOBJECT)
     {
         RexxObjectPtr description = c->DirectoryAt(d, "DESCRIPTION");
         c->RaiseCondition(name.c_str(), description != NULLOBJECT ? (RexxStringObject)description : NULLOBJECT,
@@ -1884,13 +1872,14 @@ static bool raiseAgain(RexxSide &side, PyError &err, bool *halted, RexxObjectPtr
     // ThrowObject (r13554), which throws a copy of it when this native method
     // returns: since r13554 RaiseConditionObject always raises (one level,
     // THROWN .false).  THROWN is compared with .true: an object made by hand
-    // may have no THROWN entry.  ThrowObject is in the 5.3.0 thread interface
-    // with no version of its own, so the revision says whether it is there
-    // (throwObjectThere); before r13554 RaiseConditionObject keeps THROWN and
-    // throws a thrown condition again itself.
+    // may have no THROWN entry.  ThrowObject came with thread interface version
+    // 105 (r13568), which says whether it is there; with 104 (before r13554)
+    // RaiseConditionObject keeps THROWN and throws a thrown condition again
+    // itself.
     *value = val;
     RexxObjectPtr thrown = c->DirectoryAt(d, "THROWN");
-    if (thrown != NULLOBJECT && thrown == c->True() && throwObjectThere(c)) c->ThrowObject(d);
+    if (thrown != NULLOBJECT && thrown == c->True()
+        && c->functions->interfaceVersion >= THREAD_INTERFACE_VERSION_THROWOBJECT) c->ThrowObject(d);
     else c->RaiseConditionObject(d);
     return true;
 }
@@ -3670,7 +3659,7 @@ static PyObject *registerHandler(Inst *inst, PyObject *nameObj, PyObject *handle
             }
             if (core == NULLOBJECT || ours == NULLOBJECT)
             {
-                error = "add_command_environment: this ooRexx has no .CommandHandler (5.3.0 r13564 or later is needed)";
+                error = "add_command_environment: this ooRexx has no .CommandHandler (5.3.0 r13704 or later is needed)";
                 return NULLOBJECT;
             }
             RexxObjectPtr h = tc->SendMessage1(ours, "NEW", tc->ArrayAt(rargs, 2));
@@ -3713,7 +3702,7 @@ static PyObject *interpreterRemoveEnvironment(PyObject *self, PyObject *args)
             }
             if (core == NULLOBJECT)
             {
-                error = "remove_command_environment: this ooRexx has no .CommandHandler (5.3.0 r13564 or later is needed)";
+                error = "remove_command_environment: this ooRexx has no .CommandHandler (5.3.0 r13704 or later is needed)";
                 return NULLOBJECT;
             }
             return tc->SendMessage1(core, "DEREGISTER", tc->ArrayAt(rargs, 1));

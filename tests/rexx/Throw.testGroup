@@ -36,7 +36,12 @@ return testResult
                    "    try:",                                                        -
                    "        return f(*args)",                                         -
                    "    except oorexx.RexxError as e:",                               -
-                   "        return '%s | %s | %s | %s' % (e, e.condition, e.description, e.thrown)"))
+                   "        return '%s | %s | %s | %s' % (e, e.condition, e.description, e.thrown)", -
+                   "def rcOf(f, *args):",                                             -
+                   "    try:",                                                        -
+                   "        f(*args)",                                                -
+                   "    except oorexx.RexxError as e:",                               -
+                   "        return '%s %s' % (e.rc, e.thrown)"))
 
 -- the Python functions of setUp
 ::method call private
@@ -197,6 +202,26 @@ trapped:
     self~fail("FAILURE not thrown")
   catch c = failure
     self~assertSame(-3, c~rc, "FAILURE: its RC")
+  end
+
+-- RAISE and THROW ERROR and FAILURE with a signed RC (RFE #892, r13681):
+-- Python sees it as the RexxError's rc, and the condition goes on with it
+::method test_signed_rc_through_python
+  rcOf = .py~main~getattr("rcOf")
+  self~assertSame("-7 True", rcOf~invoke(.nil, self~routine("throwsSigned"), "error"), "thrown ERROR")
+  self~assertSame("-2 False", rcOf~invoke(.nil, self~routine("raisesSigned"), "failure"), "raised FAILURE")
+  do
+    self~call~invoke(.nil, self~routine("throwsSigned"), "error")
+    self~fail("ERROR not thrown")
+  catch c = error
+    self~assertSame(-7, c~rc, "ERROR: its RC")
+    self~assertTrue(c~thrown, "ERROR: THROWN")
+  end
+  do
+    self~call~invoke(.nil, self~routine("throwsSigned"), "failure")
+    self~fail("FAILURE not thrown")
+  catch c = failure
+    self~assertSame(-7, c~rc, "FAILURE: its RC")
   end
 
 -- SYNTAX: the error code as Rexx writes it, ADDITIONAL the substitution
@@ -360,6 +385,14 @@ handler:
   return "oneLevel got" x
 ::routine throws
   throw user boom description "the description" array ("A", 2)
+::routine throwsSigned
+  use arg name
+  if name == "error" then throw error -7
+  throw failure -7
+::routine raisesSigned
+  use arg name
+  if name == "error" then raise error -2
+  raise failure -2
 ::routine throwsBare
   throw user bare
 ::routine raises
