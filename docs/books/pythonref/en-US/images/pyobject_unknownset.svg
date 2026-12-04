@@ -28,17 +28,21 @@
 
             </style>
          </defs>
-
-         <polygon points="9 17 1 13 1 21"></polygon>
-         <polygon points="17 17 9 13 9 21"></polygon><a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#name" xlink:title="name">
-            <rect x="31" y="3" width="56" height="32"></rect>
-            <rect x="29" y="1" width="56" height="32" class="nonterminal"></rect>
-            <text class="nonterminal" x="39" y="21">name</text></a><rect x="107" y="3" width="30" height="32" rx="10"></rect>
-         <rect x="105" y="1" width="30" height="32" class="terminal" rx="10"></rect>
-         <text class="terminal" x="115" y="21">=</text><a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#value" xlink:title="value">
-            <rect x="157" y="3" width="54" height="32"></rect>
-            <rect x="155" y="1" width="54" height="32" class="nonterminal"></rect>
-            <text class="nonterminal" x="165" y="21">value</text></a><path class="line" d="m17 17 h2 m0 0 h10 m56 0 h10 m0 0 h10 m30 0 h10 m0 0 h10 m54 0 h10 m3 0 h-3"></path>
-         <polygon points="229 17 237 13 237 21"></polygon>
-         <polygon points="229 17 221 13 221 21"></polygon>
+         <polygon points="9 17 1 13 1 21"/>
+         <polygon points="17 17 9 13 9 21"/>
+         <a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#name" xlink:title="name">
+            <rect x="31" y="3" width="56" height="32"/>
+            <rect x="29" y="1" width="56" height="32" class="nonterminal"/>
+            <text class="nonterminal" x="39" y="21">name</text></a>
+         <rect x="107" y="3" width="30" height="32" rx="10"/>
+         <rect x="105" y="1" width="30" height="32" class="terminal" rx="10"/>
+         <text class="terminal" x="115" y="21">=</text>
+         <a xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#value" xlink:title="value">
+            <rect x="157" y="3" width="54" height="32"/>
+            <rect x="155" y="1" width="54" height="32" class="nonterminal"/>
+            <text class="nonterminal" x="165" y="21">value</text></a>
+         <polygon points="229 17 237 13 237 21"/>
+         <polygon points="229 17 221 13 221 21"/>
+         <path class="line" d="M17 17 h2 M19 17 h10 M85 17 h10 M95 17 h10 M135 17 h10 M145 17 h10
+            M209 17 h10 M219 17 h3"/>
 </svg>

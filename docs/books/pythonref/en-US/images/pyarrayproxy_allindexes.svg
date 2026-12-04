@@ -28,13 +28,12 @@
 
             </style>
          </defs>
-
-         <polygon points="9 17 1 13 1 21"></polygon>
-         <polygon points="17 17 9 13 9 21"></polygon>
-         <rect x="31" y="3" width="90" height="32" rx="10"></rect>
-         <rect x="29" y="1" width="90" height="32" class="terminal" rx="10"></rect>
+         <polygon points="9 17 1 13 1 21"/>
+         <polygon points="17 17 9 13 9 21"/>
+         <rect x="31" y="3" width="90" height="32" rx="10"/>
+         <rect x="29" y="1" width="90" height="32" class="terminal" rx="10"/>
          <text class="terminal" x="39" y="21">allIndexes</text>
-         <path class="line" d="m17 17 h2 m0 0 h10 m90 0 h10 m3 0 h-3"></path>
-         <polygon points="139 17 147 13 147 21"></polygon>
-         <polygon points="139 17 131 13 131 21"></polygon>
+         <polygon points="139 17 147 13 147 21"/>
+         <polygon points="139 17 131 13 131 21"/>
+         <path class="line" d="M17 17 h2 M19 17 h10 M119 17 h10 M129 17 h3"/>
 </svg>
