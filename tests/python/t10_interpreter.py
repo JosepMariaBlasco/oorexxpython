@@ -179,9 +179,9 @@ check("... the covered one is back", r.routine("address calc '2+3'; return rc")(
 unknown_env = "do; address calc '1'; catch c = failure; return c~condition rc; end; return 'no'"
 check("remove_command_environment", r.remove_command_environment("calc").handler() is calc, True)
 check("... then FAILURE RC 30",     r.routine(unknown_env)(), "FAILURE 30")
-check("... removing again: the core's SYNTAX 93.900", raises(lambda: r.remove_command_environment("CALC")),
-      "RexxError: Rexx error 93.900: deregister: there is no command environment named CALC.")
-check("... a name never registered", raises(lambda: r.remove_command_environment("nosuchenv")).startswith("RexxError: Rexx error 93.900"), True)
+check("... removing again: the core's SYNTAX 98.956", raises(lambda: r.remove_command_environment("CALC")),
+      'RexxError: Rexx error 98.956: No command environment named "CALC" is registered.')
+check("... a name never registered", raises(lambda: r.remove_command_environment("nosuchenv")).startswith("RexxError: Rexx error 98.956"), True)
 r.add_command_environment("CALC", calc)
 check("... registered again",       r.routine("address calc '2+3'; return rc")(), 5)
 
@@ -334,8 +334,8 @@ check("oorexx.throw through Rexx, caught there", r.routine(
 check("... uncaught there: back in Python",
       parts(lambda: r.routine("use arg f; return f~invoke(.nil)")(py_throw)),
       ("RexxError", "Rexx condition USER VIAREXX: d", "USER VIAREXX", "d", True))
-check("... what THROW would not accept: 93.900", raises(lambda: r.routine("use arg f; return f~invoke(.nil)")(
-    lambda: oorexx.throw("nope"))), 'RexxError: Rexx error 93.900: Throw cannot throw a condition named "NOPE".')
+check("... what THROW would not accept: 93.979", raises(lambda: r.routine("use arg f; return f~invoke(.nil)")(
+    lambda: oorexx.throw("nope"))).startswith('RexxError: Rexx error 93.979: Condition name must be one of ERROR,'), True)
 # from a command handler: thrown in the code that issued the command
 def throwing(command, ctx):
     if command == "throw": oorexx.throw("user cmd", description="from the handler")

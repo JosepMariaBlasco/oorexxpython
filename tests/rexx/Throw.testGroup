@@ -243,17 +243,21 @@ trapped:
     self~assertSame("40.0", c~code, "a major code only")
   end
 
--- arguments THROW would not accept: error 93.900 in the Rexx caller,
--- raised, not thrown (a SYNTAX code that is not valid: THROW SYNTAX's error)
+-- arguments THROW would not accept: the Throw() API's own errors in the
+-- Rexx caller (since r13787: 93.979 a name, 93.980 no RC, 93.981 an RC
+-- where none belongs), raised, not thrown (a SYNTAX code that is not
+-- valid: THROW SYNTAX's error)
 ::method test_python_throws_bad_arguments
-  bad = .array~of(.array~of("bogus"), .array~of(""), .array~of("user"), .array~of("user a b"), -
-                  .array~of("error"), .array~of("syntax"), .array~of("user x", 5), .array~of("halt", 0))
+  bad = .array~of(.array~of("93.979", "bogus"), .array~of("93.979", ""), .array~of("93.979", "user"), -
+                  .array~of("93.979", "user a b"), .array~of("93.980", "error"), .array~of("93.980", "syntax"), -
+                  .array~of("93.981", "user x", 5), .array~of("93.981", "halt", 0))
   do args over bad
+    code = args[1]; args = args~section(2)
     do
       self~throw~sendWith("INVOKE", .array~of(.nil)~~appendAll(args))
       self~fail("no error for" args~makeString("l", ","))
     catch c = any
-      self~assertSame("SYNTAX 93.900", c~condition c~code, args~makeString("l", ","))
+      self~assertSame("SYNTAX" code, c~condition c~code, args~makeString("l", ","))
       self~assertFalse(c~thrown, "raised, not thrown")
     end
   end

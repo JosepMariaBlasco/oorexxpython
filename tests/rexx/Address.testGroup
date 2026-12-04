@@ -68,7 +68,7 @@ return testResult
   self~assertSame("FAILURE 30", self~failureOf, "a name with no handler is unknown: FAILURE, RC 30")
   do name over "calc", "nosuchenv"        -- removing again, a name never registered
     co = self~syntaxOf(.CommandHandler, "deregister", name)
-    self~assertSame("93.900", co~code, "deregistering" name "is an error")
+    self~assertSame("98.956", co~code, "deregistering" name "is an error")
   end
   .CommandHandler~register("calc", .py~commandHandler(.py~main~getattr("calc")))
   address calc '1 + 1'
@@ -158,13 +158,14 @@ return testResult
     .CommandHandler~deregister("u")
   end
 
--- without WITH, the core's output() is an error (ooRexx's rule); print()
+-- without WITH, the core's output() is an error (ooRexx's rule, 98.955
+-- since r13795); print()
 -- goes to Python's sys.stdout: the console
 ::method test_output_without_with
   .CommandHandler~register("o", .py~commandHandler(.py~eval("lambda c, ctx: ctx.output()")))
   do
     co = self~syntaxOfCommand("o")
-    self~assertSame("98.900", co~code, "output() without WITH OUTPUT")
+    self~assertSame("98.955", co~code, "output() without WITH OUTPUT")
   finally
     .CommandHandler~deregister("o")
   end

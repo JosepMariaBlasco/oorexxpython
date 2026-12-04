@@ -557,9 +557,10 @@ thrown in Rexx: it is the counterpart of `.py~raise`, with which Rexx code
 raises a Python exception. A `list` or a `tuple` as `additional` is a Rexx
 Array of its items, what `ADDITIONAL` usually is and what SYNTAX requires;
 any other object goes as it would as an argument. `Throw` checks its
-arguments as `THROW` does, so a name `THROW` does not accept, or an `rc`
-where none belongs, is error 93.900 in the Rexx caller, raised and not
-thrown. `Throw` does not return: ooRexx unwinds the native method with a
+arguments as `THROW` does, so a name `THROW` does not accept (93.979), no
+`rc` where one is needed (93.980), or an `rc` where none belongs (93.981) is
+an error in the Rexx caller, raised and not thrown (the `Throw()` API's own
+errors since r13787; 93.900 before). `Throw` does not return: ooRexx unwinds the native method with a
 C++ exception, as `ThrowException` does. The bridge's methods are written
 for that (their locals release what they hold in their destructors, and
 none catches exceptions), and `throwFromPython` lets go of every Python
@@ -865,7 +866,7 @@ keeps). So registrations stack (the new handler covers the old one, and
 `add_command_environment` returns the one covered, or `None`), removing gives
 back the handler removed and uncovers the one below, a name with no handler
 left is FAILURE RC 30, and the errors are the core's: a name with no handler,
-SYNTAX 93.900 (a `RexxError` in Python). A handler that is not callable is a
+SYNTAX 98.956 (a `RexxError` in Python; 93.900 before r13795). A handler that is not callable is a
 `TypeError` in Python and SYNTAX 93.900 from `.py~commandHandler`.
 
 Closing an instance releases its handlers' callables at once: before
@@ -1028,7 +1029,7 @@ interpreter stays attached until `close()`: before r13348, detaching it
 made `Terminate` wait forever (ooRexx bug #2107); it is right on every
 version, so it stays.
 
-**ooRexx versions.** The minimum is ooRexx 5.3.0 r13704, which CI also
+**ooRexx versions.** The minimum is ooRexx 5.3.0 r13807, which CI also
 runs. `python.cls` traps errors with CATCH
 clauses (RFE #31, r13514, language level 6.07), so an older ooRexx cannot
 even translate it; before r13517 a CATCH clause's condition object could be

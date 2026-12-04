@@ -131,7 +131,7 @@ The handler it covered, if any, is in use again; with none left, a command
 sent to <emphasis role="italic">name</emphasis> is <literal>FAILURE</literal>
 with <literal>RC</literal> 30, as for an environment ooRexx does not know. A
 <emphasis role="italic">name</emphasis> with no handler is the core's error,
-SYNTAX 93.900, an <xref linkend="clsRexxError" xrefstyle="select:title"/>
+SYNTAX 98.956, an <xref linkend="clsRexxError" xrefstyle="select:title"/>
 in Python.</para>
 </section>
 
@@ -381,9 +381,12 @@ message); any other object goes as it would as an argument of a Rexx routine.
 Default &None;: none.</para></listitem></varlistentry>
 </variablelist>
 <para>Rexx checks the arguments when the condition is thrown, as
-<literal>THROW</literal> checks them: a name that is not a condition's, or an
-<emphasis role="italic">rc</emphasis> where none belongs, is error 93.900 in
-the Rexx code that called Python. When no Rexx code called Python, the
+<literal>THROW</literal> checks them: a name that is not a condition's
+(error 93.979), no <emphasis role="italic">rc</emphasis> for
+<literal>ERROR</literal>, <literal>FAILURE</literal> or
+<literal>SYNTAX</literal> (93.980), or an <emphasis role="italic">rc</emphasis>
+where none belongs (93.981) is an error in the Rexx code that called
+Python. When no Rexx code called Python, the
 <classname>RexxError</classname> is all there is.</para>
 <example id="ex.pymodule-throw">
 <title>Python throws a Rexx condition</title>

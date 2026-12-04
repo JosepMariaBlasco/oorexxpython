@@ -31,7 +31,7 @@ carries them:
 
 ```bash
 svn co https://svn.code.sf.net/p/oorexx/code-0/docs/trunk docSVN   # next to the clone
-# ooRexx 5.3.0 r13704 or later, which carries the Rexx Parser (parser.cls):
+# ooRexx 5.3.0 r13807 or later, which carries the Rexx Parser (parser.cls):
 # no other copy of the Parser on REXX_PATH
 sudo apt install xsltproc docbook-xml docbook-xsl fop fonts-liberation
 oorexxpython/scripts/build-books.sh          # -> books/<book>.pdf, books/<book>-html/ (and .zip)
