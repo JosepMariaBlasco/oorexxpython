@@ -205,9 +205,9 @@ jobs:
           echo "$(cygpath -w "$N")" >> "$GITHUB_PATH"
       - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN), and its installer
         run: |
-          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/oorexx-src.tar.gz"
-          OOREXX_SRC=$RUNNER_TEMP/oorexx-src OOREXX_INSTALLER=$RUNNER_TEMP/oorexx-installer \
-            scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx"
+          T=$(cygpath -u "$RUNNER_TEMP")       # GNU tar takes D: for a host
+          tar -C "$T" -xzf "$T/oorexx-src.tar.gz"
+          OOREXX_SRC=$T/oorexx-src OOREXX_INSTALLER=$T/oorexx-installer scripts/setup-oorexx.sh "$T/oorexx"
       - uses: actions/upload-artifact@v4
         with:
           name: oorexx-installer-windows-x64
