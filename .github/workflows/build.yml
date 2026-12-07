@@ -16,7 +16,10 @@
 # unzipped, as a user would install it, with the system's own Python: first
 # with the environment variables, then installed into ooRexx by install.rex
 # (and uninstalled). The Windows zip and the books also make the Windows
-# installer (windows-installer job: NSIS), tried with ooRexx's own installer.
+# installer (windows-installer job: NSIS), tried over ooRexx as its own
+# installer leaves it: SourceForge's newest Windows installer (its registry
+# key, Start menu folder and PATH), with the windows job's main/trunk build
+# copied over it, so that the revision is the one tested.
 # A tag vX.Y.Z[-suffix] (git tag v0.1.0 && git push origin v0.1.0) also makes
 # a GitHub release with the four zips, the Windows installer and the books
 # (two PDFs, two zips of HTML: the books job); pushes to main publish nothing.
@@ -45,6 +48,7 @@ jobs:
     outputs:
       main: ${{ steps.svn.outputs.main }}
       test: ${{ steps.svn.outputs.test }}
+      recent: ${{ steps.svn.outputs.recent }}
     steps:
       - name: Subversion
         run: |
@@ -69,6 +73,10 @@ jobs:
           echo "$MAIN" > oorexx-src/.orx-level
           tar -czf oorexx-src.tar.gz oorexx-src
           echo "main=$MAIN" >> "$GITHUB_OUTPUT"; echo "test=$TEST" >> "$GITHUB_OUTPUT"
+          # main/trunk's recent revisions, newest first: SourceForge names its
+          # builds by them (the windows-installer job looks for an installer)
+          RECENT=$(try svn log -q -l 40 -r "$MAIN:1" "$SVN/main/trunk" | sed -n 's/^r\([0-9]*\) .*/\1/p' | tr '\n' ' ')
+          echo "recent=$RECENT" >> "$GITHUB_OUTPUT"
           echo "ooRexx: main/trunk **r$MAIN**, test/trunk **r$TEST** (SVN r$REV)" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
@@ -179,8 +187,6 @@ jobs:
           path: ${{ runner.temp }}/tests*
 
   # The same scripts, in Git Bash, with MSVC's developer environment
-  # ooRexx's own installer is made here too, from the same build, for the
-  # windows-installer job
   windows:
     name: windows-x64
     needs: sources
@@ -198,20 +204,16 @@ jobs:
         with:
           name: oorexx-src
           path: ${{ runner.temp }}
-      - name: NSIS (for ooRexx's own installer)
-        run: |
-          N="/c/Program Files (x86)/NSIS"
-          [ -x "$N/makensis.exe" ] || choco install nsis -y --no-progress
-          echo "$(cygpath -w "$N")" >> "$GITHUB_PATH"
-      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN), and its installer
+      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN)
         run: |
           T=$(cygpath -u "$RUNNER_TEMP")       # GNU tar takes D: for a host
           tar -C "$T" -xzf "$T/oorexx-src.tar.gz"
-          OOREXX_SRC=$T/oorexx-src OOREXX_INSTALLER=$T/oorexx-installer scripts/setup-oorexx.sh "$T/oorexx"
+          OOREXX_SRC=$T/oorexx-src scripts/setup-oorexx.sh "$T/oorexx"
+      # the build, for the windows-installer job (ooRexx installs flat: bin/)
       - uses: actions/upload-artifact@v4
         with:
-          name: oorexx-installer-windows-x64
-          path: ${{ runner.temp }}/oorexx-installer/*.exe
+          name: oorexx-build-windows-x64
+          path: ${{ runner.temp }}/oorexx/bin
           retention-days: 1
       - run: rexx -v
       - name: Python ${{ env.PYTHONS }}, with numpy, matplotlib and pandas
@@ -332,9 +334,9 @@ jobs:
 
   # The Windows installer (scripts/windows-installer.sh: NSIS, a wrapper around
   # install.rex), from the Windows zip and the books; then tried as a user
-  # would: ooRexx from its own installer (made by the windows job from the
-  # same main/trunk), ours silently with two Pythons, the one Rexx uses not
-  # the PATH's, and its uninstaller
+  # would: ooRexx from its own installer (SourceForge's newest, with the
+  # windows job's main/trunk build copied over it), ours silently with two
+  # Pythons, the one Rexx uses not the PATH's, and its uninstaller
   windows-installer:
     name: windows-installer
     needs: [sources, windows, books]
@@ -367,17 +369,36 @@ jobs:
           path: ${{ runner.temp }}/dist/*.exe
       - uses: actions/download-artifact@v4
         with:
-          name: oorexx-installer-windows-x64
-          path: ${{ runner.temp }}/oorexx-installer
-      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (its installer, silent)
+          name: oorexx-build-windows-x64
+          path: ${{ runner.temp }}/oorexx-build
+      - name: SourceForge's newest ooRexx installer
+        env:
+          RECENT: ${{ needs.sources.outputs.recent }}
+        run: |
+          U=https://downloads.sourceforge.net/project/oorexx/oorexx/5.3.0beta
+          for r in $RECENT; do
+            f=oorexx-5.3.0-$r.windows.x86_64.exe
+            if curl -sSfL --retry 2 -o "$RUNNER_TEMP/$f" "$U/$f" 2>/dev/null; then
+              echo "OOREXX_SETUP=$(cygpath -w "$RUNNER_TEMP/$f")" >> "$GITHUB_ENV"
+              echo "ooRexx's installer: SourceForge's r$r, with main/trunk r${{ needs.sources.outputs.main }} copied over it" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            rm -f "$RUNNER_TEMP/$f"
+          done
+          echo "no Windows installer on SourceForge for: $RECENT"; exit 1
+      - name: ooRexx's installer (silent), then main/trunk r${{ needs.sources.outputs.main }} over it
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem "$env:RUNNER_TEMP\oorexx-installer\*.exe").FullName
-          $exe
-          $p = Start-Process $exe -ArgumentList '/S' -PassThru
+          $p = Start-Process $env:OOREXX_SETUP -ArgumentList '/S' -PassThru
           $p.WaitForExit()
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
           & "C:\Program Files\ooRexx\rexx.exe" -v
+          # rexx.exe leaves rxapi.exe running, which holds ooRexx's files
+          Stop-Process -Name rxapi -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Copy-Item -Path "$env:RUNNER_TEMP\oorexx-build\*" -Destination "C:\Program Files\ooRexx" -Recurse -Force
+          & "C:\Program Files\ooRexx\rexx.exe" -v
+          Stop-Process -Name rxapi -Force -ErrorAction SilentlyContinue
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
