@@ -115,7 +115,7 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq libncurses-dev; fi
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/oorexx-src.tar.gz"
-          OOREXX_SRC=$RUNNER_TEMP/oorexx-src scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx"
+          OOREXX_SRC=$RUNNER_TEMP/oorexx-src scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx-home"
       - run: rexx -v
       - name: The samples' slide deck is up to date
         if: runner.os == 'Linux'
@@ -161,25 +161,34 @@ jobs:
           export REXX_PATH=$D PYTHONPATH=$D
           PY=$(command -v python3); [ "$RUNNER_OS" = Linux ] && PY=/usr/bin/python3
           "$PY" -c "import sys, sysconfig; print(sys.version, sysconfig.get_config_var('LDLIBRARY'))"
-          cd .. && ORX_PYTHON=$PY rexx "$D/check.rex" && "$PY" "$D/check.py"
+          cd ..
+          ORX_PYTHON=$PY rexx "$D/check.rex"
+          "$PY" "$D/check.py"
       - name: The package, installed into ooRexx (rexx install), with no variables
         run: |
           cd "$RUNNER_TEMP/try/oorexxpython"
           # Ubuntu's own Python: its site-packages belongs to root, so --user
           PY=$(command -v python3); OPT=; [ "$RUNNER_OS" = Linux ] && { PY=/usr/bin/python3; OPT=--user; }
-          rexx install --python "$PY" $OPT
+          rexx install --python "$PY" $OPT | tee "$RUNNER_TEMP/install.out"
           rexx install status
           # the unzipped folder is no longer needed: the uninstaller and the
-          # samples are in ooRexx's folders
+          # samples are in ooRexx's folders (where install.rex says)
           cd "$RUNNER_TEMP" && rm -rf "$RUNNER_TEMP/try/oorexxpython"
           BIN=$(dirname "$(command -v rexx)")
-          S=$(dirname "$BIN")/samples/python
-          test -f "$S/01-hello.rex" && test -f "$S/slides/samples.html"
-          ORX_PYTHON=$PY rexx "$S/01-hello.rex" && "$PY" "$S/30-run-rexx.py"
+          S=$(sed -n 's/^  copied the samples to //p' "$RUNNER_TEMP/install.out")
+          echo "samples: $S"
+          # one check per line: a failure inside an && list does not stop bash -e
+          test -n "$S"
+          test -f "$S/01-hello.rex"
+          test -f "$S/slides/samples.html"
+          ORX_PYTHON=$PY rexx "$S/01-hello.rex"
+          "$PY" "$S/30-run-rexx.py"
           rexx oorexxpython-uninstall status
           rexx oorexxpython-uninstall
           if "$PY" -c "import oorexx" 2>/dev/null; then echo "oorexx still importable"; exit 1; fi
-          test ! -e "$BIN/python.cls" && test ! -e "$BIN/boolean.cls" && test ! -e "$BIN/oorexxpython-uninstall.rex" && test ! -e "$S"
+          for f in "$BIN/python.cls" "$BIN/boolean.cls" "$BIN/oorexxpython-uninstall.rex" "$S"; do
+            if [ -e "$f" ]; then echo "left behind: $f"; exit 1; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -208,12 +217,12 @@ jobs:
         run: |
           T=$(cygpath -u "$RUNNER_TEMP")       # GNU tar takes D: for a host
           tar -C "$T" -xzf "$T/oorexx-src.tar.gz"
-          OOREXX_SRC=$T/oorexx-src scripts/setup-oorexx.sh "$T/oorexx"
+          OOREXX_SRC=$T/oorexx-src scripts/setup-oorexx.sh "$T/oorexx-home"
       # the build, for the windows-installer job (ooRexx installs flat: bin/)
       - uses: actions/upload-artifact@v4
         with:
           name: oorexx-build-windows-x64
-          path: ${{ runner.temp }}/oorexx/bin
+          path: ${{ runner.temp }}/oorexx-home/bin
           retention-days: 1
       - run: rexx -v
       - name: Python ${{ env.PYTHONS }}, with numpy, matplotlib and pandas
@@ -262,22 +271,30 @@ jobs:
           D=$PWD/oorexxpython
           export PATH="$D:$PATH" REXX_PATH=$(cygpath -w "$D") PYTHONPATH=$(cygpath -w "$D")
           python -c "import sys; print(sys.version, sys.executable)"
-          cd .. && rexx "$(cygpath -w "$D/check.rex")" && python "$(cygpath -w "$D/check.py")"
+          cd ..
+          rexx "$(cygpath -w "$D/check.rex")"
+          python "$(cygpath -w "$D/check.py")"
       - name: The package, installed into ooRexx (rexx install), with no variables
         run: |
           cd "$RUNNER_TEMP/try/oorexxpython"
-          rexx install
+          rexx install | tee "$RUNNER_TEMP/install.out"
           rexx install status
           # the unzipped folder is no longer needed (see the Unix jobs)
           cd "$RUNNER_TEMP" && rm -rf "$RUNNER_TEMP/try/oorexxpython"
           BIN=$(dirname "$(command -v rexx)")
-          S=$(dirname "$BIN")/samples/python
-          test -f "$S/01-hello.rex" && test -f "$S/slides/samples.html"
-          rexx "$(cygpath -w "$S/01-hello.rex")" && python "$(cygpath -w "$S/30-run-rexx.py")"
+          S=$(sed -n 's/^  copied the samples to //p' "$RUNNER_TEMP/install.out" | tr -d '\r')
+          echo "samples: $S"; S=$(cygpath -u "$S")
+          test -n "$S"
+          test -f "$S/01-hello.rex"
+          test -f "$S/slides/samples.html"
+          rexx "$(cygpath -w "$S/01-hello.rex")"
+          python "$(cygpath -w "$S/30-run-rexx.py")"
           rexx oorexxpython-uninstall status
           rexx oorexxpython-uninstall
           if python -c "import oorexx" 2>/dev/null; then echo "oorexx still importable"; exit 1; fi
-          test ! -e "$BIN/rexxpython.dll" && test ! -e "$BIN/oorexxpython-uninstall.rex" && test ! -e "$S"
+          for f in "$BIN/rexxpython.dll" "$BIN/oorexxpython-uninstall.rex" "$S"; do
+            if [ -e "$f" ]; then echo "left behind: $f"; exit 1; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -307,7 +324,7 @@ jobs:
       - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN)
         run: |
           tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/oorexx-src.tar.gz"
-          OOREXX_SRC=$RUNNER_TEMP/oorexx-src scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx"
+          OOREXX_SRC=$RUNNER_TEMP/oorexx-src scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx-home"
       - name: ooRexx's documentation tools
         run: |
           U=https://svn.code.sf.net/p/oorexx/code-0/docs/trunk
@@ -431,7 +448,9 @@ jobs:
           python -c "import oorexx; print(oorexx.Interpreter().eval(\"'ok'\"))"
           "$PY13" -c "import oorexx; print(oorexx.Interpreter().eval(\"'ok'\"))"
           rexx "$(cygpath -w "$R/samples/python/01-hello.rex")"
-          test -f "$R/doc/pythonref.pdf" && test -f "$R/doc/pythoncookbook.pdf" && test -f "$R/uninstall-oorexxpython.exe"
+          test -f "$R/doc/pythonref.pdf"
+          test -f "$R/doc/pythoncookbook.pdf"
+          test -f "$R/uninstall-oorexxpython.exe"
           SM="/c/ProgramData/Microsoft/Windows/Start Menu/Programs/Open Object Rexx"
           ls -R "$SM" | grep -i python
           test -f "$SM/ooRexx Documentation/ooRexx and Python - Reference.lnk"
@@ -447,8 +466,11 @@ jobs:
       - name: Uninstalled
         run: |
           R="/c/Program Files/ooRexx"
-          test ! -e "$R/rexxpython.dll" && test ! -e "$R/oorexxpython.cfg" && test ! -e "$R/doc/pythonref.pdf"
-          test ! -e "$R/samples/python" && test ! -e "$R/oorexxpython-uninstall.rex"
+          test ! -e "$R/rexxpython.dll"
+          test ! -e "$R/oorexxpython.cfg"
+          test ! -e "$R/doc/pythonref.pdf"
+          test ! -e "$R/samples/python"
+          test ! -e "$R/oorexxpython-uninstall.rex"
           if python -c "import oorexx" 2>/dev/null; then echo "oorexx still importable"; exit 1; fi
           if ls -R "/c/ProgramData/Microsoft/Windows/Start Menu/Programs/Open Object Rexx" | grep -i python; then exit 1; fi
           if reg query 'HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\ooRexxPython' /reg:32; then exit 1; fi
