@@ -17,8 +17,9 @@
 #                   with svn into $ORXPY_WORK/oorexx-src/rNNNNN
 #   OOREXX_REV      the revision to export (default: the newest; HEAD too)
 #   OOREXX_INSTALLER  Windows only: a directory where ooRexx's own NSIS
-#                   installer is made too (its nsis_installer target, from
-#                   platform/windows/install/cpack.nsi, as SourceForge's;
+#                   installer is made too (its nsis_template_installer target,
+#                   from platform/windows/install/cpack.nsi.template.in; the
+#                   older cpack.nsi of nsis_installer still names rexxutil.dll;
 #                   needs makensis), for trying the bridge's installer over it.
 #                   The PDFs of ooRexx's documentation it carries are
 #                   placeholders: only the installer's behaviour is tried.
@@ -107,9 +108,9 @@ else
     cp "$PREFIX"/bin/api/*.h "$PREFIX/include/"
     cp "$PREFIX"/bin/api/*.lib "$PREFIX/lib/"
     if [ -n "${OOREXX_INSTALLER:-}" ]; then
-      cmake --build "$(cygpath -w "$BLD")" --target nsis_installer > "$LOG/installer.log" 2>&1 || fail installer
+      cmake --build "$(cygpath -w "$BLD")" --target nsis_template_installer > "$LOG/installer.log" 2>&1 || fail installer
       mkdir -p "$OOREXX_INSTALLER"
-      cp "$BLD"/oorexx-*.exe "$OOREXX_INSTALLER/"
+      cp "$BLD"/NSIS/oorexx-*.exe "$OOREXX_INSTALLER/"
       ls "$OOREXX_INSTALLER"
     fi
   else
