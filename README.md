@@ -49,7 +49,8 @@ with oorexx.Interpreter() as rexx:
 **Status: prototype.** Both directions work and are covered by automated
 tests (ooRexxUnit test groups and Python checks, every nutshell sample
 included), on Linux x86_64, macOS (arm64 and x86_64) and Windows x64, with CPython
-3.9–3.15, against ooRexx 5.3.0 (trunk, r13807, also the minimum:
+3.9–3.15, against ooRexx 5.3.0's main/trunk at its newest revision, built from SVN in
+every run (the minimum, r13854, is the newest one it has been verified on:
 [`docs/design.md`](docs/design.md), *ooRexx versions*). Every push runs them
 all with every Python on all four (GitHub Actions:
 `.github/workflows/build.yml`), except that on Windows the three thread
@@ -76,7 +77,7 @@ Windows, its installer program; on Linux and macOS, its zip, whose
 tells your Pythons where it is and records which Python Rexx programs use:
 no environment variables to set.
 
-1. **ooRexx 5.3.0, r13807 or later** (beta). Get it from
+1. **ooRexx 5.3.0, r13854 or later** (beta). Get it from
    [SourceForge](https://sourceforge.net/projects/oorexx/files/oorexx/5.3.0beta/)
    and check that `rexx -v` runs in a terminal. The bridge needs its
    `logicalwrapper.cls` (Python's `bool` in Rexx), new in r13278, and the fix
@@ -208,7 +209,7 @@ macOS or Windows, with:
   prompt's environment;
 - `curl`, and [uv](https://docs.astral.sh/uv/) (or `pip`, which
   `setup-pythons.sh` uses to install uv);
-- an ooRexx 5.3.0, r13807 or later, with its API headers: an installed ooRexx (`/usr/local`), or one of ooRexx's portable
+- an ooRexx 5.3.0, r13854 or later, with its API headers: an installed ooRexx (`/usr/local`), or one of ooRexx's portable
   builds from
   [SourceForge](https://sourceforge.net/projects/oorexx/files/oorexx/5.3.0beta/portable/)
   with its `bin/` on the `PATH`.
@@ -276,11 +277,11 @@ is a failure). `PYTHONS="3.9 3.13"` and `TESTS=Threads.testGroup` choose;
   `python/` (the Python
   side), `probe/` (the conversion probe and its expected output, run by
   `python/t80_conversion_probe.py`).
-- `scripts/` — `build.sh`, `setup-pythons.sh`, `setup-oorexxunit.sh`,
-  `setup-oorexx-deb.sh` (installs SourceForge's ooRexx package for Ubuntu
-  24.04 at the CI's revision, `OOREXX_REV` in the workflow), and
-  `setup-oorexx.sh` (builds ooRexx from SVN, for a revision with no
-  package).
+- `scripts/` — `build.sh`, `setup-pythons.sh`, `setup-oorexxunit.sh`
+  (ooRexxUnit from the newest test/trunk), and `setup-oorexx.sh` (builds and
+  installs ooRexx's main/trunk from SVN, at its newest revision or at
+  `OOREXX_REV`, on Linux, macOS and Windows; on Windows also ooRexx's own
+  installer, for trying ours over it).
 - `docs/design.md` — how the bridge works and why: names, values, keyword
   arguments, threads and locks, lifetime.
 - `docs/books/` — two books in the format of ooRexx's own, built with its

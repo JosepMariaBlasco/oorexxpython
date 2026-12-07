@@ -1029,8 +1029,9 @@ interpreter stays attached until `close()`: before r13348, detaching it
 made `Terminate` wait forever (ooRexx bug #2107); it is right on every
 version, so it stays.
 
-**ooRexx versions.** The minimum is ooRexx 5.3.0 r13807, which CI also
-runs. `python.cls` traps errors with CATCH
+**ooRexx versions.** CI builds ooRexx's main/trunk from SVN at its newest
+revision in every run; the minimum is the newest revision the bridge has
+been verified on, ooRexx 5.3.0 r13854. `python.cls` traps errors with CATCH
 clauses (RFE #31, r13514, language level 6.07), so an older ooRexx cannot
 even translate it; before r13517 a CATCH clause's condition object could be
 collected before the clause got it (a crash, seen in

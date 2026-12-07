@@ -1,9 +1,15 @@
 # Builds the bridge once (Stable ABI) and runs every test with every Python,
-# 3.9 to 3.15, on Linux, macOS (arm64 and x64) and Windows. ooRexx comes from its portable
-# builds on SourceForge, pinned to one revision; a newer one is taken
-# deliberately, after checking it (the ooRexx bridges move together). The
-# minimum is ooRexx 5.3.0 r13807, the revision this runs on (logicalwrapper.cls
-# since r13278, the fix for #2122 since r13286, for #2123 since r13320, RaiseConditionObject since r13329, #2130 and #2132 since r13344, #2124's regression fixed in r13346, #2107 since r13348, #2084 since r13365, CATCH, which python.cls uses, since r13514, its condition object kept safe since r13517, #2174 since r13522, FINALLY, which the tests and the samples use, since r13524, with its rules of r13535, THROW since r13541 and the Throw API, which the bridge uses, since r13546, error 4.901 since r13550, the ThrowObject API, which the bridge uses to pass a thrown condition on, since r13554, THROW SYNTAX's own error codes, which the tests expect, since r13564, ThrowObject's own thread interface version, which the bridge checks, since r13568, and a signed RC for RAISE and THROW ERROR and FAILURE since r13681, the Throw() API's and the command handlers' own error numbers, which the tests expect, since r13787 and r13795; r13807 is the family's revision).
+# 3.9 to 3.15, on Linux, macOS (arm64 and x64) and Windows. ooRexx is its
+# main/trunk at the newest revision, built from SVN in every job, and its test
+# framework (ooRexxUnit) comes from the newest test/trunk: nothing pinned
+# while ooRexx 5.3.0 is in alpha (the ooRexx bridges' rule, 7/12/2026; until
+# then SourceForge's portable builds, pinned, last r13807). A first job,
+# sources, takes both revisions and exports main/trunk once (macOS and Windows
+# have no svn), so that every job builds the same ooRexx;
+# scripts/setup-oorexx.sh builds and installs it (Windows: MSVC, Ninja). A run
+# started by hand can ask for a revision (rev). Every job names the revisions
+# in its summary. The minimum (README, install.rex, the Windows installer) is
+# the newest main/trunk revision the bridge has been verified on.
 #
 # Each platform's build is then packaged as a zip of binaries
 # (scripts/package.sh; artifacts oorexxpython-<platform>), which is checked
@@ -22,43 +28,86 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      rev:
+        description: Revision of ooRexx's SVN repository (main/trunk and test/trunk), or HEAD
+        type: string
+        default: HEAD
 
 env:
-  OOREXX_REV: "13807"
-  OOREXX_URL: https://downloads.sourceforge.net/project/oorexx/oorexx/5.3.0beta/portable
   PYTHONS: "3.9 3.10 3.11 3.12 3.13 3.14 3.15"
 
 jobs:
+  # ooRexx's sources, once: main/trunk exported, and the revisions of
+  # main/trunk and test/trunk that every job uses
+  sources:
+    runs-on: ubuntu-24.04
+    outputs:
+      main: ${{ steps.svn.outputs.main }}
+      test: ${{ steps.svn.outputs.test }}
+    steps:
+      - name: Subversion
+        run: |
+          for try in 1 2 3; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq subversion && break
+            sleep 20
+          done
+          svn --version --quiet
+      - name: Export main/trunk
+        id: svn
+        env:
+          REV: ${{ inputs.rev || 'HEAD' }}
+          SVN: https://svn.code.sf.net/p/oorexx/code-0
+        run: |
+          set -euo pipefail
+          [[ $REV =~ ^([0-9]+|HEAD)$ ]] || { echo "bad revision: $REV"; exit 1; }
+          try() { for n in 1 2 3 4 5; do "$@" && return; sleep $((n * 10)); done; return 1; }
+          [ "$REV" = HEAD ] && REV=$(try svn info "$SVN" --show-item revision)
+          MAIN=$(try svn info -r "$REV" "$SVN/main/trunk" --show-item last-changed-revision)
+          TEST=$(try svn info -r "$REV" "$SVN/test/trunk" --show-item last-changed-revision)
+          try svn export -q --force -r "$MAIN" "$SVN/main/trunk" oorexx-src
+          echo "$MAIN" > oorexx-src/.orx-level
+          tar -czf oorexx-src.tar.gz oorexx-src
+          echo "main=$MAIN" >> "$GITHUB_OUTPUT"; echo "test=$TEST" >> "$GITHUB_OUTPUT"
+          echo "ooRexx: main/trunk **r$MAIN**, test/trunk **r$TEST** (SVN r$REV)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorexx-src
+          path: oorexx-src.tar.gz
+          retention-days: 1
+
   unix:
     name: ${{ matrix.name }}
+    needs: sources
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: linux-x64
             os: ubuntu-24.04
-            oorexx: ubuntu2404.x86_64
           - name: macos-arm64
             os: macos-15
-            oorexx: macos.arm64.x86_64
-          # Intel: the last x86_64 macOS image GitHub offers (until fall 2027);
-          # ooRexx's macOS portable build is universal
+          # Intel: the last x86_64 macOS image GitHub offers (until fall 2027)
           - name: macos-x64
             os: macos-15-intel
-            oorexx: macos.arm64.x86_64
     runs-on: ${{ matrix.os }}
+    env:
+      OOREXXUNIT_REV: ${{ needs.sources.outputs.test }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: ooRexx r${{ env.OOREXX_REV }} (portable)
-        run: |
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/oorexx.zip" \
-            "$OOREXX_URL/oorexx-5.3.0-$OOREXX_REV.${{ matrix.oorexx }}-portable-release.zip"
-          unzip -q "$RUNNER_TEMP/oorexx.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/oorexx-5.3.0-$OOREXX_REV.${{ matrix.oorexx }}-portable-release/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-src
+          path: ${{ runner.temp }}
       - name: macOS tools (coreutils' timeout)
         if: runner.os == 'macOS'
         run: brew install -q coreutils
+      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN)
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq libncurses-dev; fi
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/oorexx-src.tar.gz"
+          OOREXX_SRC=$RUNNER_TEMP/oorexx-src scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx"
       - run: rexx -v
       - name: The samples' slide deck is up to date
         if: runner.os == 'Linux'
@@ -130,22 +179,40 @@ jobs:
           path: ${{ runner.temp }}/tests*
 
   # The same scripts, in Git Bash, with MSVC's developer environment
+  # ooRexx's own installer is made here too, from the same build, for the
+  # windows-installer job
   windows:
     name: windows-x64
+    needs: sources
     runs-on: windows-2022
     defaults:
       run:
         shell: bash
+    env:
+      OOREXXUNIT_REV: ${{ needs.sources.outputs.test }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: ooRexx r${{ env.OOREXX_REV }} (portable)
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-src
+          path: ${{ runner.temp }}
+      - name: NSIS (for ooRexx's own installer)
         run: |
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/oorexx.zip" \
-            "$OOREXX_URL/oorexx-5.3.0-$OOREXX_REV.windows.x86_64-portable-release.zip"
-          unzip -q "$RUNNER_TEMP/oorexx.zip" -d "$RUNNER_TEMP"
-          cygpath -w "$RUNNER_TEMP/oorexx-5.3.0-$OOREXX_REV.windows.x86_64-portable-release/bin" >> "$GITHUB_PATH"
+          N="/c/Program Files (x86)/NSIS"
+          [ -x "$N/makensis.exe" ] || choco install nsis -y --no-progress
+          echo "$(cygpath -w "$N")" >> "$GITHUB_PATH"
+      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN), and its installer
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/oorexx-src.tar.gz"
+          OOREXX_SRC=$RUNNER_TEMP/oorexx-src OOREXX_INSTALLER=$RUNNER_TEMP/oorexx-installer \
+            scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorexx-installer-windows-x64
+          path: ${{ runner.temp }}/oorexx-installer/*.exe
+          retention-days: 1
       - run: rexx -v
       - name: Python ${{ env.PYTHONS }}, with numpy, matplotlib and pandas
         run: |
@@ -221,21 +288,24 @@ jobs:
   # listings: artifact oorexxpython-docs
   books:
     name: books
+    needs: sources
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0                  # the tags: the books' version
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-src
+          path: ${{ runner.temp }}
       - name: DocBook, xsltproc, FOP, Subversion
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq subversion xsltproc docbook-xml docbook-xsl fop fonts-liberation zip >/dev/null
-      - name: ooRexx r${{ env.OOREXX_REV }} (portable)
+          sudo apt-get install -y -qq subversion xsltproc docbook-xml docbook-xsl fop fonts-liberation zip libncurses-dev >/dev/null
+      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (built from SVN)
         run: |
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/oorexx.zip" \
-            "$OOREXX_URL/oorexx-5.3.0-$OOREXX_REV.ubuntu2404.x86_64-portable-release.zip"
-          unzip -q "$RUNNER_TEMP/oorexx.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/oorexx-5.3.0-$OOREXX_REV.ubuntu2404.x86_64-portable-release/bin" >> "$GITHUB_PATH"
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/oorexx-src.tar.gz"
+          OOREXX_SRC=$RUNNER_TEMP/oorexx-src scripts/setup-oorexx.sh "$RUNNER_TEMP/oorexx"
       - name: ooRexx's documentation tools
         run: |
           U=https://svn.code.sf.net/p/oorexx/code-0/docs/trunk
@@ -262,11 +332,12 @@ jobs:
 
   # The Windows installer (scripts/windows-installer.sh: NSIS, a wrapper around
   # install.rex), from the Windows zip and the books; then tried as a user
-  # would: ooRexx from its own installer, ours silently with two Pythons, the
-  # one Rexx uses not the PATH's, and its uninstaller
+  # would: ooRexx from its own installer (made by the windows job from the
+  # same main/trunk), ours silently with two Pythons, the one Rexx uses not
+  # the PATH's, and its uninstaller
   windows-installer:
     name: windows-installer
-    needs: [windows, books]
+    needs: [sources, windows, books]
     runs-on: windows-2022
     timeout-minutes: 20
     defaults:
@@ -294,11 +365,15 @@ jobs:
         with:
           name: oorexxpython-windows-x64-installer
           path: ${{ runner.temp }}/dist/*.exe
-      - name: ooRexx r${{ env.OOREXX_REV }} (its installer, silent)
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-installer-windows-x64
+          path: ${{ runner.temp }}/oorexx-installer
+      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (its installer, silent)
         shell: pwsh
         run: |
-          $exe = "$env:RUNNER_TEMP\oorexx-setup.exe"
-          curl.exe -sSfL --retry 3 -o $exe "https://downloads.sourceforge.net/project/oorexx/oorexx/5.3.0beta/oorexx-5.3.0-$env:OOREXX_REV.windows.x86_64.exe"
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP\oorexx-installer\*.exe").FullName
+          $exe
           $p = Start-Process $exe -ArgumentList '/S' -PassThru
           $p.WaitForExit()
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }

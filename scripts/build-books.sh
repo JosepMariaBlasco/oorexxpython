@@ -51,7 +51,7 @@ for tool in rexx xsltproc fop java zip; do
 done
 # the Parser is ooRexx's own: beside rexx, and no other one on REXX_PATH
 [ -f "$(dirname "$(command -v rexx)")/parser.cls" ] ||
-  { echo "build-books.sh: this ooRexx has no parser.cls beside rexx (5.3.0 r13807 or later carries it)" >&2; exit 2; }
+  { echo "build-books.sh: this ooRexx has no parser.cls beside rexx (5.3.0 r13854 or later carries it)" >&2; exit 2; }
 IFS=: read -r -a rxpath <<< "${REXX_PATH:-}"
 for d in "${rxpath[@]}"; do
   [ -n "$d" ] && [ -f "$d/Rexx.Parser.cls" -o -f "$d/Highlighter.cls" -o -f "$d/parser.cls" ] &&
