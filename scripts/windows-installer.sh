@@ -24,7 +24,9 @@ MAKENSIS=$(command -v makensis || true)
 [ -n "$MAKENSIS" ] || { echo "windows-installer.sh: NSIS 3 (makensis) is needed" >&2; exit 2; }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-unzip -q "$ZIP" -d "$TMP"
+# Git Bash on the GitHub image of 13/12/2026 has no unzip; 7-Zip is there
+if command -v unzip > /dev/null; then unzip -q "$ZIP" -d "$TMP"
+else 7z x -y -o"$(cygpath -w "$TMP")" "$(cygpath -w "$ZIP")" > /dev/null; fi
 [ -f "$TMP/oorexxpython/install.rex" ] || { echo "windows-installer.sh: no oorexxpython/install.rex in $ZIP" >&2; exit 2; }
 mkdir -p "$DEST"
 OUT=$(cd "$DEST" && pwd)/oorexxpython-$VERSION-windows-x64.exe
