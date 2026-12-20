@@ -267,7 +267,8 @@ jobs:
       - name: The package, unzipped, with the system's Python
         run: |
           mkdir -p "$RUNNER_TEMP/try" && cd "$RUNNER_TEMP/try"
-          unzip -q "$RUNNER_TEMP"/dist/*.zip
+          # the image of 13/12/2026 has no unzip in Git Bash; 7-Zip is on every image
+          if command -v unzip > /dev/null; then unzip -q "$RUNNER_TEMP"/dist/*.zip; else 7z x -y "$(cygpath -w "$(ls "$RUNNER_TEMP"/dist/*.zip)")" > /dev/null; fi
           D=$PWD/oorexxpython
           export PATH="$D:$PATH" REXX_PATH=$(cygpath -w "$D") PYTHONPATH=$(cygpath -w "$D")
           python -c "import sys; print(sys.version, sys.executable)"
