@@ -953,7 +953,7 @@ def make(bases, name, specs, rexx_class, new_for):
   -- (SIGNAL ON HALT traps it, CALL ON HALT resumes with RC 0, untrapped it
   -- ends as SYNTAX 4.1, as caller~raise("HALT", 0) from a Rexx handler)
   catch co = any
-    if co~thrown == .true then throw propagate   -- (a condition object made by hand may have no THROWN)
+    if co~thrown then throw propagate
     if co~condition == "SYNTAX" then raise propagate
     if co~condition == "HALT" then return caller~raise("HALT", 0)
     return caller~raise(co~condition, co~result, co~description, co~additional)
