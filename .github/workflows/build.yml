@@ -17,9 +17,9 @@
 # with the environment variables, then installed into ooRexx by install.rex
 # (and uninstalled). The Windows zip and the books also make the Windows
 # installer (windows-installer job: NSIS), tried over ooRexx as its own
-# installer leaves it: SourceForge's newest Windows installer (its registry
-# key, Start menu folder and PATH), with the windows job's main/trunk build
-# copied over it, so that the revision is the one tested.
+# installer leaves it (its registry key, Start menu folder and PATH): that
+# installer is main/trunk's too, made by the windows job from its build of
+# ooRexx.
 # A tag vX.Y.Z[-suffix] (git tag v0.1.0 && git push origin v0.1.0) also makes
 # a GitHub release with the four zips, the Windows installer and the books
 # (two PDFs, two zips of HTML: the books job); pushes to main publish nothing.
@@ -48,7 +48,6 @@ jobs:
     outputs:
       main: ${{ steps.svn.outputs.main }}
       test: ${{ steps.svn.outputs.test }}
-      recent: ${{ steps.svn.outputs.recent }}
     steps:
       - name: Subversion
         run: |
@@ -73,15 +72,23 @@ jobs:
           echo "$MAIN" > oorexx-src/.orx-level
           tar -czf oorexx-src.tar.gz oorexx-src
           echo "main=$MAIN" >> "$GITHUB_OUTPUT"; echo "test=$TEST" >> "$GITHUB_OUTPUT"
-          # main/trunk's recent revisions, newest first: SourceForge names its
-          # builds by them (the windows-installer job looks for an installer)
-          RECENT=$(try svn log -q -l 40 -r "$MAIN:1" "$SVN/main/trunk" | sed -n 's/^r\([0-9]*\) .*/\1/p' | tr '\n' ' ')
-          echo "recent=$RECENT" >> "$GITHUB_OUTPUT"
+          # what ooRexx's own Windows installer is made with (the windows job):
+          # its NSIS (long strings, the plugins its script calls) and its
+          # plugin ooRexxProcess, from build-utilities
+          B=$SVN/build-utilities/trunk/platform/windows/wintools1.2.0
+          mkdir oorexx-nsis
+          try svn export -q --force "$B/Nsis_longStrings.zip" oorexx-nsis/nsis.zip
+          try svn export -q --force "$B/ooRexx-build-utils-1.2.0-windows.zip" oorexx-nsis/utils.zip
           echo "ooRexx: main/trunk **r$MAIN**, test/trunk **r$TEST** (SVN r$REV)" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: oorexx-src
           path: oorexx-src.tar.gz
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorexx-nsis
+          path: oorexx-nsis/*.zip
           retention-days: 1
 
   unix:
@@ -218,12 +225,6 @@ jobs:
           T=$(cygpath -u "$RUNNER_TEMP")       # GNU tar takes D: for a host
           tar -C "$T" -xzf "$T/oorexx-src.tar.gz"
           OOREXX_SRC=$T/oorexx-src scripts/setup-oorexx.sh "$T/oorexx-home"
-      # the build, for the windows-installer job (ooRexx installs flat: bin/)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: oorexx-build-windows-x64
-          path: ${{ runner.temp }}/oorexx-home/bin
-          retention-days: 1
       - run: rexx -v
       - name: Python ${{ env.PYTHONS }}, with numpy, matplotlib and pandas
         run: |
@@ -296,6 +297,39 @@ jobs:
           for f in "$BIN/rexxpython.dll" "$BIN/oorexxpython-uninstall.rex" "$S"; do
             if [ -e "$f" ]; then echo "left behind: $f"; exit 1; fi
           done
+      # ooRexx's own installer, for the windows-installer job, from the build
+      # that setup-oorexx.sh made: ooRexx's CMake target nsis_template_installer,
+      # with ooRexx's own NSIS, as its published builds are made. The target
+      # wants ooRexx's PDFs (DOC_SOURCE_DIR): placeholders here, enough to try
+      # our installer over it. After the tests, so that they run whatever
+      # happens here.
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-nsis
+          path: ${{ runner.temp }}/oorexx-nsis
+      - name: ooRexx's own installer, main/trunk r${{ needs.sources.outputs.main }}
+        run: |
+          REV=${{ needs.sources.outputs.main }}
+          T=$(cygpath -u "$RUNNER_TEMP"); BLD=$(cd .. && pwd)/oorexx-build/r$REV
+          cd "$T/oorexx-nsis"
+          7z x -y -onsis nsis.zip > /dev/null
+          7z x -y -outils utils.zip > /dev/null
+          cp "$(find utils -iname ooRexxProcess.dll | head -1)" nsis/Nsis_longStrings/Plugins/
+          mkdir docs
+          for f in $(grep -o 'DOC_SOURCE_DIR}/[A-Za-z0-9_]*[.]pdf' "$T/oorexx-src/CMakeLists.txt" | sed 's|.*/||' | sort -u); do
+            printf '%%PDF-1.4\n%% placeholder: %s\n' "$f" > "docs/$f"
+          done
+          cmake "$(cygpath -m "$BLD")" -DDOC_SOURCE_DIR="$(cygpath -m "$PWD/docs")" \
+                -DNSIS_EXECUTABLE="$(cygpath -m "$PWD/nsis/Nsis_longStrings/makensis.exe")" > cmake.log 2>&1 || { tail -40 cmake.log; exit 1; }
+          cmake --build "$(cygpath -m "$BLD")" --target nsis_template_installer > nsis.log 2>&1 || { tail -80 nsis.log; exit 1; }
+          ls -l "$BLD"/NSIS/*.exe
+          mkdir -p "$T/oorexx-setup"
+          cp "$BLD"/NSIS/oorexx-*-"$REV".windows.x86_64.exe "$T/oorexx-setup/oorexx-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorexx-setup-windows-x64
+          path: ${{ runner.temp }}/oorexx-setup/oorexx-setup.exe
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -352,8 +386,8 @@ jobs:
 
   # The Windows installer (scripts/windows-installer.sh: NSIS, a wrapper around
   # install.rex), from the Windows zip and the books; then tried as a user
-  # would: ooRexx from its own installer (SourceForge's newest, with the
-  # windows job's main/trunk build copied over it), ours silently with two
+  # would: ooRexx from its own installer (main/trunk's, made by the windows
+  # job), ours silently with two
   # Pythons, the one Rexx uses not the PATH's, and its uninstaller
   windows-installer:
     name: windows-installer
@@ -387,36 +421,19 @@ jobs:
           path: ${{ runner.temp }}/dist/*.exe
       - uses: actions/download-artifact@v4
         with:
-          name: oorexx-build-windows-x64
-          path: ${{ runner.temp }}/oorexx-build
-      - name: SourceForge's newest ooRexx installer
-        env:
-          RECENT: ${{ needs.sources.outputs.recent }}
-        run: |
-          U=https://downloads.sourceforge.net/project/oorexx/oorexx/5.3.0beta
-          for r in $RECENT; do
-            f=oorexx-5.3.0-$r.windows.x86_64.exe
-            if curl -sSfL --retry 2 -o "$RUNNER_TEMP/$f" "$U/$f" 2>/dev/null; then
-              echo "OOREXX_SETUP=$(cygpath -w "$RUNNER_TEMP/$f")" >> "$GITHUB_ENV"
-              echo "ooRexx's installer: SourceForge's r$r, with main/trunk r${{ needs.sources.outputs.main }} copied over it" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            rm -f "$RUNNER_TEMP/$f"
-          done
-          echo "no Windows installer on SourceForge for: $RECENT"; exit 1
-      - name: ooRexx's installer (silent), then main/trunk r${{ needs.sources.outputs.main }} over it
+          name: oorexx-setup-windows-x64
+          path: ${{ runner.temp }}/oorexx-setup
+      - name: ooRexx main/trunk r${{ needs.sources.outputs.main }} (its own installer, silent)
         shell: pwsh
         run: |
-          $p = Start-Process $env:OOREXX_SETUP -ArgumentList '/S' -PassThru
+          # not Start-Process -Wait: it waits for the descendants too, and rexx.exe
+          # leaves ooRexx's rxapi.exe running
+          $p = Start-Process "$env:RUNNER_TEMP\oorexx-setup\oorexx-setup.exe" -ArgumentList '/S' -PassThru
           $p.WaitForExit()
           if ($p.ExitCode -ne 0) { exit $p.ExitCode }
-          & "C:\Program Files\ooRexx\rexx.exe" -v
-          # rexx.exe leaves rxapi.exe running, which holds ooRexx's files
-          Stop-Process -Name rxapi -Force -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 2
-          Copy-Item -Path "$env:RUNNER_TEMP\oorexx-build\*" -Destination "C:\Program Files\ooRexx" -Recurse -Force
-          & "C:\Program Files\ooRexx\rexx.exe" -v
-          Stop-Process -Name rxapi -Force -ErrorAction SilentlyContinue
+          $v = (& "C:\Program Files\ooRexx\rexx.exe" -v)[0]
+          $v
+          if ($v -notmatch ' r${{ needs.sources.outputs.main }}$') { exit 1 }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
